@@ -1,6 +1,11 @@
 [build]
-  command = "npm run check && mkdir -p dist && cp -r client/* dist/ 2>/dev/null || true && [ -f dist/index.html ] || printf '<!doctype html><html><head><meta charset=\"utf-8\"><title>Mint by OMNI Sandbox</title></head><body><h1>Mint by OMNI x Perfect Ease Sandbox</h1><p>Backend CI verified. Connect API/SSE host or wire Vite build for full SPA.</p></body></html>' > dist/index.html"
+  command = "npm run check && npm run build"
   publish = "dist"
 
 [build.environment]
   NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
