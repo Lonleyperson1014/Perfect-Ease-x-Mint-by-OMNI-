@@ -1,0 +1,57 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Syntax check backend modules
+        run: npm run check
+
+      - name: Smoke test Express routes
+        run: |
+          PORT=3101 SANDBOX_WEBHOOK_SECRET=ci_test_secret npm start &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3101/api/health >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+
+          curl -sf http://127.0.0.1:3101/api/health | grep -q '"status":"ok"'
+          curl -sf http://127.0.0.1:3101/api/payments | grep -q '"payments"'
+          curl -sf http://127.0.0.1:3101/api/dpps | grep -q '"dpps"'
+          curl -sf "http://127.0.0.1:3101/api/audit-logs?format=csv" | grep -q "id,timestamp,category"
+
+          INIT_JSON=$(curl -sf -X POST http://127.0.0.1:3101/api/payments/initiate \
+            -H "Content-Type: application/json" \
+            -d '{"type":"P2B","pixKeyType":"CNPJ","pixKey":"12.345.678/0001-90","amount":100,"currency":"BRL","sku":"CI-SKU-01","bandwidthProfile":"constrained_3g"}')
+
+          PAYMENT_ID=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.payment.paymentId);" "$INIT_JSON")
+          SIG=$(node -e "const crypto = require('crypto'); const body = JSON.stringify({event:'spi.payment.confirmed',paymentId:process.argv[1],status:'SETTLED',clearingMs:1640,bandwidthProfile:'constrained_3g'}); console.log(crypto.createHmac('sha256','ci_test_secret').update(body).digest('hex'));" "$PAYMENT_ID")
+
+          curl -sf -X POST http://127.0.0.1:3101/api/webhooks/payment-confirmed \
+            -H "Content-Type: application/json" \
+            -H "x-omni-signature: ${SIG}" \
+            -d "{\"event\":\"spi.payment.confirmed\",\"paymentId\":\"${PAYMENT_ID}\",\"status\":\"SETTLED\",\"clearingMs\":1640,\"bandwidthProfile\":\"constrained_3g\"}" | grep -q '"ok":true'
+
+          curl -sf -X POST http://127.0.0.1:3101/api/sandbox/reset | grep -q '"ok":true'
