@@ -1,0 +1,21 @@
+package
+{
+  "name": "perfect-ease-mint-by-omni-backend",
+  "version": "0.1.0-sandbox",
+  "description": "Express backend for the Perfect Ease x Mint by OMNI sandbox (simulated instant payment rail and DPP 2.0 minting).",
+  "main": "server/server.js",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "check": "node --check server/server.js && node --check server/store.js && node --check server/utils/dracoCompression.js && node --check server/services/dppMinter.js && node --check server/routes/sandboxRoutes.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}
