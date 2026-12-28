@@ -8,6 +8,7 @@
     "check": "node --check server/server.js server/store.js server/routes/sandboxRoutes.js server/services/dppMinter.js server/utils/dracoCompression.js"
   },
   "dependencies": {
+    "cors": "^2.8.5",
     "express": "^4.19.2"
   }
 }
